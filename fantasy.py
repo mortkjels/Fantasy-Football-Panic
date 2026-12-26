@@ -10,6 +10,7 @@ SQUAD_DIR = BASE_DIR / "Squad"
 load_dotenv(BASE_DIR / ".env")
 
 API_FANTASY = os.getenv("API_KEY_FANTASY")
+API_SPORTS = os.getenv("API_KEY_SPORTMONKS")
 
 
 # def get_fixtures(params, filename):
@@ -127,3 +128,28 @@ def find_injuries(filename, gameweek):
                 injured_players_in_gameweek.append([player_id, player_team, injury_type, available_next])
         return injured_players_in_gameweek
 
+def get_stats(filename):
+    url = (
+    'https://api.sportmonks.com/v3/football/teams/seasons/27897?api_token=YOUR_TOKEN&include=statistics.details.type&filters=teamStatisticSeasons:27897'
+    )
+
+    params = {
+        "api_token": API_SPORTS,
+    }
+
+    response = requests.get(url, params=params, timeout=30)
+
+    print("Status:", response.status_code)
+
+    formatted_data = json.dumps(
+        response.json(),
+        indent=4,
+        ensure_ascii=False
+    )
+
+    with open(DATA_DIR / filename, "w", encoding="utf-8") as file:
+        file.write(formatted_data)
+
+    return formatted_data
+
+get_stats("statsDenmark.json")
