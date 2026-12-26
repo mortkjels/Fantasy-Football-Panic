@@ -129,24 +129,21 @@ def find_injuries(filename, gameweek):
         return injured_players_in_gameweek
 
 def get_stats(filename):
-    url = (
-    'https://api.sportmonks.com/v3/football/teams/seasons/27897?api_token=YOUR_TOKEN&include=statistics.details.type&filters=teamStatisticSeasons:27897'
-    )
+    url = "https://api.sportmonks.com/v3/football/teams/seasons/27897"
 
     params = {
         "api_token": API_SPORTS,
+        "include": "statistics.details.type",
+        "filters": "teamStatisticSeasons:27897",
     }
 
     response = requests.get(url, params=params, timeout=30)
-
     print("Status:", response.status_code)
+    response.raise_for_status()
 
-    formatted_data = json.dumps(
-        response.json(),
-        indent=4,
-        ensure_ascii=False
-    )
+    formatted_data = json.dumps(response.json(), indent=4, ensure_ascii=False)
 
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
     with open(DATA_DIR / filename, "w", encoding="utf-8") as file:
         file.write(formatted_data)
 
