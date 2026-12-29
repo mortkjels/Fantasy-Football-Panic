@@ -1,9 +1,9 @@
 .env
 plan.md
-data
 __pycache__
 __pycache__/
 *.py[cod]
 *$py.class
 ids.md
-Squads2022
+.vscode
+notes.md
