@@ -10,11 +10,11 @@ BASE_DIR = Path(__file__).parent.parent
 DATA_DIR = BASE_DIR / "data" 
 load_dotenv(BASE_DIR / ".env")
 API_AGENT = os.getenv("API_KEY_AGENT")
-DEFAULT_MODEL = "gemini-3.1-flash-lite"
+DEFAULT_MODEL = "gemini-helium" 
 
 
-class FPLAgent:
-    """Agent for parsing Fantasy Premier League questions and analyzing data."""
+class FDPLAgent:
+    """Agent for parsing Fantasy Danish Super League questions and analyzing data."""
 
     def __init__(self, api_key: str = None, model: str = None):
         self.api_key = api_key or API_AGENT
@@ -138,7 +138,7 @@ class FPLAgent:
 
 
 def main():
-    agent = FPLAgent()
+    agent = FDPLAgent()
     parsed = agent.parse_question()
     result = agent.analyze(parsed)
     print(result)
