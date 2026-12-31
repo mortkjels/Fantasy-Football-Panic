@@ -33,25 +33,76 @@ class FDPLAgent:
             - For stats questions: {"request", "teams"} or {"request", "team"}
         """
         if question is None:
-            question = input("Hva vil du vite? ")
+            question = input("What do you want to know? ")
 
         query = self.client.models.generate_content(
             model=self.model,
             contents=[
                 f"{question}",
-                "Uavhengig av hvordan spørsmålet er formulert, "
-                "så skal du hente ut riktig info som JSON. "
-                "Hvis spørsmålet handler om skader, overganger, fixtures eller standings for en bestemt runde, "
-                "returner dette formatet: {\"season\": x, \"gameweek\": y, \"request\": z}. "
-                "Hvis spørsmålet handler om statistikk for et lag eller en sammenligning mellom lag, "
-                "returner dette formatet: {\"request\": \"stats\", \"teams\": [\"Lag A\", \"Lag B\"]}. "
-                "Bruk lag-navnene akkurat som de finnes i dansk Superliga. "
-                "For spørsmål om ett lag: {\"request\": \"stats\", \"teams\": [\"Lag A\"]}. "
-                "Request skal returneres på engelsk (injuries, transfers, fixtures, standings, stats)."
-                "For spørsmål om en bestemt runde: {\"request\": \"fixtures\", \"season\": x, \"gameweek\": y}. "
-                "Request skal returneres på engelsk med (fixtures) den runden.",                
+                # "Regardless of how the question is phrased, "
+                # "extract the relevant information as JSON. "
+                # "Consider the following and answer only what is being asked."
+                # "If the question is about injuries, transfers, fixtures, or standings for a specific gameweek, "
+                # "return this format: {\"season\": x, \"gameweek\": y, \"request\": z}. "
+                # "If the question is about a team's statistics or a comparison between teams, "
+                # "return this format: {\"request\": \"stats\", \"teams\": [\"Team A\", \"Team B\"]}. "
+                # "Use team names exactly as they appear in the Danish Superliga. "
+                # "For a question about one team: {\"request\": \"stats\", \"teams\": [\"Team A\"]}. "
+                # "Return the request in English (injuries, transfers, fixtures, standings, stats)."
+                # "For a question about a specific gameweek: {\"request\": \"fixtures\", \"season\": x, \"gameweek\": y}. "
+                # "Return the request in English, using (fixtures) for that gameweek.",
+                """"
+                You are an expert parser for Danish football data queries. Your sole objective is to analyze the user's question, 
+                classify the intent, and return a strictly valid JSON object containing only the relevant metadata. 
+
+                Do NOT include any conversational text, explanations, or markdown code blocks outside of the JSON structure.
+
+                ### Classification Logic
+                Analyze the input to determine which schema applies:
+
+                1. **CASE A: Gameweek/Season Specific** 
+                - Use this if the user asks about a specific Gameweek (fixtures, injuries, transfers, standings for a specific 
+                week).
+                - **Required JSON Structure:** 
+                    {
+                    "type": "gameweek_query",
+                    "season": "integer or string year",
+                    "gameweek": "integer or string week number",
+                    "category": "English string (fixtures | injuries | transfers | standings)"
+                    }
+
+                2. **CASE B: Team Statistics/Comparison**
+                - Use this if the user asks for team stats, performance comparisons, or general data about a club regardless of 
+                Gameweek.
+                - **Required JSON Structure:** 
+                    {
+                    "type": "stats_query",
+                    "teams": ["Array of exact Danish Superliga team names"],
+                    "metric": "English string (e.g., 'form', 'goals', 'comparison')"
+                    }
+
+                ### Strict Guidelines
+                - **Language:** All JSON keys and values MUST be in English, even if the user speaks Danish.
+                - **Team Names:** Normalize team names to their official Danish Superliga registry (e.g., "FC København" not 
+                "Copenhagen FC", "AGF Aarhus" not just "AGF"). If the input is ambiguous or a team name is misspelled, correct it 
+                to the nearest valid league entry.
+                - **Default Values:** If the user mentions Gameweek but does not specify a Season, infer the most recent active 
+                season (e.g., "2023/24" or just "2024").
+                - **Format:** Return ONLY raw JSON. No prefixes like "Here is the JSON". No markdown wrapping like ```json ... 
+
+                ### Example Outputs
+                Input: "What are the fixtures for GW 15?"
+                Output: {"type": "gameweek_query", "season": "2024/25", "gameweek": 15, "category": "fixtures"}
+
+                Input: "Compare goals scored by FC Midtjylland and OB Aarhus"
+                Output: {"type": "stats_query", "teams": ["FC Midtjylland", "OB Aarhus"], "metric": "comparison"}
+
+                Input: "Give me the stats for FC København this season with the focus on their strengths and weaknesses."
+                Output: {"type": "stats_query", "teams": ["FC København"], "metric": "strengths_and_weaknesses"}
+                """
             ],
         )
+
         output = query.text.strip()
         # Prøv å finne JSON-blokken
         if output.startswith("```"):
@@ -97,7 +148,7 @@ class FDPLAgent:
                 summary = stats.compare_teams_stats("statsDenmark.json", teams[0], teams[1])
                 return self._analyze_stats(summary)
             else:
-                return "Ingen lag spesifisert for statistikk."
+                return "No teams specified for statistics."
 
         # Fallback til gameweek/fixtures-logikk
         matches = self.get_matches(parsed_question)
@@ -105,7 +156,7 @@ class FDPLAgent:
 
     def get_all_team_stats(self, team_name):
         """Return stats for a specific team for the current season"""""
-        return stats.get_team_stats_by_name("statsDenmark.json", team_name)
+        return stats.format_team_stats("statsDenmark.json", team_name)
 
     def _analyze_stats(self, stats_text: str) -> str:
         """Send stats summary to the LLM for nice formatting."""
@@ -113,7 +164,7 @@ class FDPLAgent:
             model=self.model,
             contents=[
                 f"{stats_text}",
-                "Oppsummer dette til et leselig og pent format. Gjerne med hovedtrekk, styrker og svakheter."
+                "Summarize this in a readable and nice format. Preferably with main points, strengths and weaknesses."
             ],
         )
         return response.text
@@ -131,7 +182,7 @@ class FDPLAgent:
             model=self.model,
             contents=[
                 f"{matches}",
-                "Oppsummer dette til et leselig og pent format slik at jeg kan ha kontroll over byttene mine for neste runde i FPL. Jeg ønsker at du tar for deg alle lag og gir meg hvem som er skadet for hvert lag.",
+                "Summarize this in a readable and nice format such that I can have control over my transfers for the next round in FPL.",
             ],
         )
         return response.text
